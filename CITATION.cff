@@ -6,32 +6,26 @@ authors:
   - family-names: Temesgen
     given-names: Ebasa
     affiliation: University of Minnesota
-  - family-names: Thakkar
-    given-names: Dhyan
-    affiliation: University of Minnesota
-  - family-names: Boelter
-    given-names: Sarah
-    affiliation: University of Minnesota
-  - family-names: Brown
-    given-names: Greta
+  - family-names: Zou
+    given-names: Minghao
     affiliation: University of Minnesota
   - family-names: Gini
     given-names: Maria
     affiliation: University of Minnesota
+  - family-names: Desingh
+    given-names: Karthik
+    affiliation: University of Minnesota
 preferred-citation:
-  type: conference-paper
-  title: "Learning Whole-Body Quadrupedal Pushing Across Geometry and Physics Variation"
+  type: article
+  title: "A Reach-to-Push Curriculum for Learning Non-Prehensile Loco-Manipulation Across Object Families"
   authors:
     - family-names: Temesgen
       given-names: Ebasa
-    - family-names: Thakkar
-      given-names: Dhyan
-    - family-names: Boelter
-      given-names: Sarah
-    - family-names: Brown
-      given-names: Greta
+    - family-names: Zou
+      given-names: Minghao
     - family-names: Gini
       given-names: Maria
-  collection-title: "IEEE ICRA 2026 Workshop: Path Towards Generalizable Contact-Rich Robotics: Control and Representation"
+    - family-names: Desingh
+      given-names: Karthik
   year: 2026
   url: "https://reach-to-push.github.io"

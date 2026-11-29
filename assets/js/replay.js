@@ -54,14 +54,14 @@ async function readBin(url) {
   return buf; // already inflated by the server
 }
 
-// light studio floor with small registration crosses, as in the films
+// dark floor with small white crosses, as in the films
 function floorTexture(THREE) {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = '#f3f2ee';
+  g.fillStyle = '#121316';
   g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = 'rgba(17,19,22,0.20)';
+  g.strokeStyle = 'rgba(255,255,255,0.55)';
   g.lineWidth = 3;
   g.beginPath();
   g.moveTo(116, 128); g.lineTo(140, 128);
@@ -128,25 +128,32 @@ async function loadShow(THREE, name) {
   });
 
   // the pushed object (last body) and its goal: a translucent green copy with crisp edges
-  const goalMat = new THREE.MeshStandardMaterial({ color: 0x4fbf7f, transparent: true, opacity: 0.28, roughness: 0.4, depthWrite: false });
-  const edgeMat = new THREE.LineBasicMaterial({ color: 0x2f9e5f, transparent: true, opacity: 0.9 });
+  const goalMat = new THREE.MeshStandardMaterial({ color: 0x5fd08f, emissive: 0x1d5a37, transparent: true, opacity: 0.36, roughness: 0.4, depthWrite: false });
+  const edgeMat = new THREE.LineBasicMaterial({ color: 0x7fd6a2, transparent: true, opacity: 0.9 });
   const goal = new THREE.Object3D();
-  let shape;
-  if (meta.object.shape === 'cuboid') {
-    shape = new THREE.BoxGeometry(...meta.object.size);
+  if (meta.object.shape === 'cuboid' || meta.object.shape === 'cylinder') {
+    let shape;
+    if (meta.object.shape === 'cuboid') {
+      shape = new THREE.BoxGeometry(...meta.object.size);
+    } else {
+      shape = new THREE.CylinderGeometry(meta.object.radius, meta.object.radius, meta.object.height, 72);
+      shape.rotateX(Math.PI / 2);
+    }
+    const objColor = new THREE.Color(meta.object.color || '#4f9fc2');
+    const obj = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ color: objColor, roughness: 0.35, metalness: 0.05 }));
+    obj.castShadow = true;
+    obj.receiveShadow = true;
+    nodes[B - 1].add(obj);
+    const goalBody = new THREE.Mesh(shape, goalMat);
+    goalBody.renderOrder = 2;
+    goal.add(goalBody);
+    goal.add(new THREE.LineSegments(new THREE.EdgesGeometry(shape, 25), edgeMat));
   } else {
-    shape = new THREE.CylinderGeometry(meta.object.radius, meta.object.radius, meta.object.height, 72);
-    shape.rotateX(Math.PI / 2);
+    // a mesh object (the chair): its goal is a translucent copy; writing depth keeps the overlapping surface stable
+    goalMat.depthWrite = true;
+    goalMat.opacity = 0.42;
+    nodes[B - 1].children.forEach((m) => goal.add(new THREE.Mesh(m.geometry, goalMat)));
   }
-  const objColor = new THREE.Color(meta.object.color || '#4f9fc2').offsetHSL(0, 0, 0.1);
-  const obj = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ color: objColor, roughness: 0.25, metalness: 0.05 }));
-  obj.castShadow = true;
-  obj.receiveShadow = true;
-  nodes[B - 1].add(obj);
-  const goalBody = new THREE.Mesh(shape, goalMat);
-  goalBody.renderOrder = 2;
-  goal.add(goalBody);
-  goal.add(new THREE.LineSegments(new THREE.EdgesGeometry(shape, 25), edgeMat));
   goal.position.fromArray(meta.goal.pos);
   const [gw, gx, gy, gz] = meta.goal.quat;
   goal.quaternion.set(gx, gy, gz, gw);
@@ -201,12 +208,12 @@ async function loadShow(THREE, name) {
   }
   const trailGeo = new THREE.BufferGeometry();
   trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
-  const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0x111316, transparent: true, opacity: 0.55 }));
+  const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xf2c230, transparent: true, opacity: 0.8 }));
   trail.renderOrder = 1;
   root.add(trail);
   const startRing = new THREE.Mesh(
     new THREE.RingGeometry(0.05, 0.075, 40),
-    new THREE.MeshBasicMaterial({ color: 0x111316, transparent: true, opacity: 0.45 }),
+    new THREE.MeshBasicMaterial({ color: 0xf2f1ec, transparent: true, opacity: 0.5 }),
   );
   startRing.position.set(objXY[0], objXY[1], 0.005);
   root.add(startRing);
@@ -260,7 +267,7 @@ async function loadShow(THREE, name) {
     pushStart, placedAt,
     title: meta.title || '',
     baseAz: Math.atan2(-dir.x, dir.y) - Math.PI / 2,
-    reach: Math.max(2.0, 0.55 * span + 1.0),
+    reach: Math.max(1.55, 0.5 * span + 0.75, meta.object.shape === "cuboid" ? 1.0 * meta.object.size[2] : 0),
   };
 }
 
@@ -276,26 +283,27 @@ async function start() {
   const canvas = renderer.domElement;
   canvas.setAttribute('aria-hidden', 'true');
 
-  const BG = 0xf3f2ee;
+  const BG = 0x08090b;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(BG);
-  scene.fog = new THREE.Fog(BG, 10, 26);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d4ca, 1.55));
-  const key = new THREE.DirectionalLight(0xffffff, 2.3);
-  key.position.set(-3.5, -4.5, 8);
+  scene.fog = new THREE.Fog(BG, 6, 16);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x1a1b1e, 0.55));
+  const key = new THREE.SpotLight(0xffffff, 140, 0, Math.PI / 4.2, 0.65, 1.6);
+  key.position.set(-1.8, -2.4, 8);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 0.5, far: 25 });
-  key.shadow.radius = 5;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.02;
-  scene.add(key);
-  const fill = new THREE.DirectionalLight(0xe4ecff, 0.55);
-  fill.position.set(5, 4, 3);
+  scene.add(key, key.target);
+  const rim = new THREE.DirectionalLight(0xdfe8ff, 0.9);
+  rim.position.set(4, 5, 3.5);
+  scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.35);
+  fill.position.set(-4, 2, 2);
   scene.add(fill);
   const tex = floorTexture(THREE);
-  tex.repeat.set(70, 70);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0 }));
+  tex.repeat.set(70, 70); // one cross per metre
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, metalness: 0 }));
   floor.receiveShadow = true;
   scene.add(floor);
 
@@ -325,7 +333,7 @@ async function start() {
     if (!cache.has(name)) cache.set(name, loadShow(THREE, name));
     return cache.get(name);
   };
-  let show = await getShow('spot-quad');
+  let show = await getShow('learn2push-chair');
   scene.add(show.root);
   let t = 0;
   let playing = !reduce;
@@ -389,11 +397,11 @@ async function start() {
     const area = `${d}L${SW},${SH - pad}L0,${SH - pad}Z`;
     const yRef = Y(C1.pos).toFixed(1);
     ui.spark.innerHTML = `
-      <line x1="0" x2="${SW}" y1="${SH - pad}" y2="${SH - pad}" stroke="#e2dfd8" stroke-width="1" vector-effect="non-scaling-stroke"/>
-      <path d="${area}" fill="rgba(17,19,22,0.07)"/>
-      <line x1="0" x2="${SW}" y1="${yRef}" y2="${yRef}" stroke="#2f9e5f" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
-      <path d="${d}" fill="none" stroke="#111316" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-      <line data-cursor x1="0" x2="0" y1="${pad}" y2="${SH - pad}" stroke="#111316" stroke-opacity="0.35" stroke-width="1" vector-effect="non-scaling-stroke"/>
+      <line x1="0" x2="${SW}" y1="${SH - pad}" y2="${SH - pad}" stroke="rgba(255,255,255,.15)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+      <path d="${area}" fill="rgba(255,255,255,0.07)"/>
+      <line x1="0" x2="${SW}" y1="${yRef}" y2="${yRef}" stroke="#7fd6a2" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+      <path d="${d}" fill="none" stroke="#f2f1ec" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      <line data-cursor x1="0" x2="0" y1="${pad}" y2="${SH - pad}" stroke="#f2f1ec" stroke-opacity="0.4" stroke-width="1" vector-effect="non-scaling-stroke"/>
     `;
     show.sparkX = X;
     show.sparkY = Y;
@@ -402,14 +410,14 @@ async function start() {
     if (!dot) {
       dot = document.createElement('span');
       dot.className = 'spark-dot';
-      dot.style.cssText = 'position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#111316;box-shadow:0 0 0 2px #fff;pointer-events:none';
+      dot.style.cssText = 'position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#f2f1ec;box-shadow:0 0 0 2px #16181c;pointer-events:none';
       ui.spark.parentNode.style.position = 'relative';
       ui.spark.parentNode.appendChild(dot);
     }
     show.dot = dot;
     const pA = (show.pushStart / (show.F - 1)) * 100;
     const pB = show.placedAt === null ? 100 : (show.placedAt / (show.F - 1)) * 100;
-    ui.scrub.style.setProperty('--track', `linear-gradient(90deg, #cfcbc2 0 ${pA}%, #5d636c ${pA}% ${pB}%, #2f9e5f ${pB}% 100%)`);
+    ui.scrub.style.setProperty('--track', `linear-gradient(90deg, #4a4c50 0 ${pA}%, #f2c230 ${pA}% ${pB}%, #7fd6a2 ${pB}% 100%)`);
     ui.scrub.max = show.dur.toFixed(2);
     ui.dur.textContent = show.dur.toFixed(1);
   }
@@ -557,11 +565,11 @@ async function start() {
     camMode = cam ? cam.dataset.cam : 'orbit';
     goTo(camMode === 'top' ? topPose() : homePose(), 0);
     setPlaying(!reduce || playing);
-    if (ui.fallback) ui.fallback.src = `./assets/img/${name.split('-')[0]}.webp`;
+    if (ui.fallback) ui.fallback.src = `./assets/img/${{ 'learn2push-chair': 'touch-6000', 'l2p-tall-box': 'taller', 'l2p-slippery-box': 'slippery' }[name]}.webp`;
     requestAnimationFrame(() => view.classList.remove('is-swapping'));
   });
   // warm the other rollouts once the first is on screen
-  setTimeout(() => { getShow('anymal-quad'); getShow('go1-quad'); }, 1500);
+  setTimeout(() => { getShow('l2p-tall-box'); getShow('l2p-slippery-box'); }, 1500);
 
   // engage: allow wheel zoom after a click inside the view, drop it when the pointer leaves
   canvas.addEventListener('pointerdown', () => {
