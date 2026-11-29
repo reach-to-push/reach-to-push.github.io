@@ -20,21 +20,25 @@ const qa = (s) => Array.from(host.querySelectorAll(s));
 
 function fail(msg) {
   const t = q('[data-loading-text]');
-  if (t) t.textContent = msg;
-  const sp = q('.spinner');
-  if (sp) sp.remove();
+  t.textContent = msg;
+  q('[data-loading] .spinner')?.remove();
 }
 
 if (host) {
+  const inputs = qa('button, input');
+  inputs.forEach((input) => { input.disabled = true; });
+  q('[data-loading]').setAttribute('role', 'status');
   if (!webglOk() || !('DecompressionStream' in window)) {
-    fail('3D replay needs WebGL. Watch the film above instead.');
+    fail('This browser cannot show the 3D replay. A still frame is shown.');
   } else {
     const near = new IntersectionObserver((entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
       near.disconnect();
-      start().catch((err) => {
+      start().then(() => {
+        inputs.forEach((input) => { input.disabled = false; });
+      }).catch((err) => {
         console.error(err);
-        fail('The 3D replay could not load. Watch the film above instead.');
+        fail('The 3D replay could not load. A still frame is shown.');
       });
     }, { rootMargin: '500px 0px' });
     near.observe(host);
@@ -76,7 +80,10 @@ function floorTexture(THREE) {
 
 async function loadShow(THREE, name) {
   const [meta, bin] = await Promise.all([
-    fetch(`./assets/rollouts/${name}.json`).then((r) => r.json()),
+    fetch(`./assets/rollouts/${name}.json`).then((res) => {
+      if (!res.ok) throw new Error(`${name}: ${res.status}`);
+      return res.json();
+    }),
     readBin(`./assets/rollouts/${name}.bin.gz`),
   ]);
   const root = new THREE.Group();
@@ -170,6 +177,10 @@ async function loadShow(THREE, name) {
   const robotXY = new Float32Array(F * 2);
   const ep = new Float32Array(F);
   const eyaw = new Float32Array(F);
+  const objectRotation = new THREE.Quaternion();
+  const previousRotation = new THREE.Quaternion();
+  const rotationThreshold = THREE.MathUtils.degToRad(3) / M.fps;
+  let lastMove = 0;
   for (let f = 0; f < F; f += 1) {
     const o = (f * B + B - 1) * 3;
     const x = P[o] * ps;
@@ -178,6 +189,12 @@ async function loadShow(THREE, name) {
     objXY[f * 2 + 1] = y;
     const k = (f * B + B - 1) * 4;
     const w = Q[k] / 32767; const qx = Q[k + 1] / 32767; const qy = Q[k + 2] / 32767; const qz = Q[k + 3] / 32767;
+    objectRotation.set(qx, qy, qz, w).normalize();
+    if (f > 0) {
+      const speed = Math.hypot(x - objXY[f * 2 - 2], y - objXY[f * 2 - 1]) * M.fps;
+      if (speed > 0.03 || objectRotation.angleTo(previousRotation) > rotationThreshold) lastMove = f;
+    }
+    previousRotation.copy(objectRotation);
     const yaw = Math.atan2(2 * (w * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz));
     let d = yaw - goalYaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -188,13 +205,15 @@ async function loadShow(THREE, name) {
     robotXY[f * 2] = (sx / (B - 1)) * ps;
     robotXY[f * 2 + 1] = (sy / (B - 1)) * ps;
   }
+  // Keep the first settled frame after the object's final movement, including orientation corrections.
+  const endF = lastMove ? Math.min(F - 1, lastMove + 1) : F - 1;
   // phases: approach until the object first moves 3 cm; placed once it stays within 15 cm and 15 degrees
-  let pushStart = F - 1;
-  for (let f = 0; f < F; f += 1) {
+  let pushStart = endF;
+  for (let f = 0; f <= endF; f += 1) {
     if (Math.hypot(objXY[f * 2] - objXY[0], objXY[f * 2 + 1] - objXY[1]) > 0.03) { pushStart = f; break; }
   }
   let placedAt = null;
-  for (let f = F - 1; f >= 0; f -= 1) {
+  for (let f = endF; f >= 0; f -= 1) {
     if (ep[f] < C1.pos && eyaw[f] < C1.yaw) placedAt = f;
     else break;
   }
@@ -221,9 +240,9 @@ async function loadShow(THREE, name) {
   const qa1 = new THREE.Quaternion();
   const qb1 = new THREE.Quaternion();
   function pose(t) {
-    const fr = Math.min(Math.max(t, 0) * M.fps, F - 1);
+    const fr = Math.min(Math.max(t, 0) * M.fps, endF);
     const i = Math.floor(fr);
-    const j = Math.min(i + 1, F - 1);
+    const j = Math.min(i + 1, endF);
     const a = fr - i;
     for (let b = 0; b < B; b += 1) {
       const pi = (i * B + b) * 3;
@@ -243,9 +262,9 @@ async function loadShow(THREE, name) {
     return { i, a };
   }
   const lerpAt = (arr, t, stride = 1, off = 0) => {
-    const fr = Math.min(Math.max(t, 0) * M.fps, F - 1);
+    const fr = Math.min(Math.max(t, 0) * M.fps, endF);
     const i = Math.floor(fr);
-    const j = Math.min(i + 1, F - 1);
+    const j = Math.min(i + 1, endF);
     const a = fr - i;
     return arr[i * stride + off] + (arr[j * stride + off] - arr[i * stride + off]) * a;
   };
@@ -262,8 +281,8 @@ async function loadShow(THREE, name) {
     pose,
     lerpAt,
     ep, eyaw, objXY, robotXY,
-    F, fps: M.fps,
-    dur: (F - 1) / M.fps,
+    F: endF + 1, fps: M.fps,
+    dur: endF / M.fps,
     pushStart, placedAt,
     title: meta.title || '',
     baseAz: Math.atan2(-dir.x, dir.y) - Math.PI / 2,
@@ -311,34 +330,39 @@ async function start() {
   camera.up.set(0, 0, 1);
   view.prepend(canvas);
   const controls = new OrbitControls(camera, canvas);
-  controls.enableDamping = true;
+  controls.enableDamping = !reduce;
   controls.dampingFactor = 0.08;
   controls.minDistance = 1.6;
   controls.maxDistance = 16;
   controls.maxPolarAngle = Math.PI / 2 - 0.06;
   controls.enableZoom = false; // enabled after the visitor engages, so the page still scrolls
-  canvas.style.touchAction = 'pan-y'; // horizontal drags orbit, vertical swipes scroll the page
 
   // ---- UI handles
   const ui = {
     ep: q('[data-ep]'), eyaw: q('[data-eyaw]'), time: q('[data-time]'), dur: q('[data-dur]'),
     scrub: q('[data-scrub]'), play: q('[data-playpause]'), phase: q('[data-phase]'),
     verdict: q('[data-verdict]'), verdictText: q('[data-verdict-text]'), spark: q('[data-spark]'),
-    trail: q('[data-trail]'), fallback: q('[data-fallback]'),
+    trail: q('[data-trail]'),
   };
 
   // ---- state
   const cache = new Map();
   const getShow = (name) => {
-    if (!cache.has(name)) cache.set(name, loadShow(THREE, name));
+    if (!cache.has(name)) {
+      const load = loadShow(THREE, name).catch((err) => {
+        cache.delete(name);
+        throw err;
+      });
+      cache.set(name, load);
+    }
     return cache.get(name);
   };
   let show = await getShow('learn2push-chair');
+  let requestedShow = show.name;
   scene.add(show.root);
   let t = 0;
   let playing = !reduce;
   let speed = 1;
-  let hold = 0;
   let scrubbing = false;
   let camMode = 'orbit';
   let tween = null;
@@ -389,7 +413,7 @@ async function start() {
   // ---- sparkline and scrub track for the current rollout
   const SW = 280; const SH = 84; const pad = 6;
   function buildSpark() {
-    const max = Math.max(0.3, ...show.ep) * 1.05;
+    const max = Math.max(0.3, ...show.ep.subarray(0, show.F)) * 1.05;
     const X = (f) => (f / (show.F - 1)) * SW;
     const Y = (v) => SH - pad - (v / max) * (SH - 2 * pad);
     let d = '';
@@ -424,7 +448,8 @@ async function start() {
   buildSpark();
 
   let lastPhase = '';
-  let lastOk = null;
+  let lastVerdict = '';
+  let rolloutMessage = '';
   function updateUI() {
     const e = show.lerpAt(show.ep, t);
     const y = show.lerpAt(show.eyaw, t);
@@ -440,10 +465,10 @@ async function start() {
       ui.phase.textContent = phase === 'approach' ? 'Approach' : phase === 'push' ? 'Pushing' : 'Placed';
     }
     const ok = e < C1.pos && y < C1.yaw;
-    const say = ok ? 'Within 15 cm and 15° of the goal' : phase === 'approach' ? 'Walking to a pushing side' : 'Pushing toward the goal';
-    if (say !== lastOk) {
-      lastOk = say;
-      ui.verdict.classList.toggle('is-ok', ok);
+    const say = rolloutMessage || (ok ? 'Within 15 cm and 15° of the goal' : phase === 'approach' ? 'Walking to a pushing side' : 'Pushing toward the goal');
+    if (say !== lastVerdict) {
+      lastVerdict = say;
+      ui.verdict.classList.toggle('is-ok', ok && !rolloutMessage);
       ui.verdictText.textContent = say;
     }
     if (show.sparkX) {
@@ -462,7 +487,7 @@ async function start() {
     playing = on;
     ui.play.classList.toggle('is-paused', !on);
     ui.play.setAttribute('aria-label', on ? 'Pause' : 'Play');
-    if (on && t >= show.dur) { t = 0; hold = 0; }
+    if (on && t >= show.dur) t = 0;
   }
   setPlaying(playing);
 
@@ -473,11 +498,8 @@ async function start() {
     const dt = Math.min((now - (lastStamp || now)) / 1000, 0.05);
     lastStamp = now;
     if (playing && !scrubbing) {
-      if (t < show.dur) t = Math.min(show.dur, t + dt * speed);
-      else {
-        hold += dt;
-        if (hold > 2.2) { t = 0; hold = 0; }
-      }
+      t = Math.min(show.dur, t + dt * speed);
+      if (t === show.dur) setPlaying(false);
     }
     show.pose(t);
     if (tween) {
@@ -511,24 +533,36 @@ async function start() {
   });
   requestAnimationFrame(loop);
   host.classList.add('is-live');
+  q('[data-fallback]')?.setAttribute('aria-hidden', 'true');
 
   // ---- controls
   ui.play.addEventListener('click', () => setPlaying(!playing));
-  q('[data-restart]').addEventListener('click', () => { t = 0; hold = 0; setPlaying(true); });
+  const restart = () => { t = 0; setPlaying(true); };
+  q('[data-restart]').addEventListener('click', restart);
   ui.scrub.addEventListener('pointerdown', () => { scrubbing = true; });
-  ui.scrub.addEventListener('input', () => { t = Number(ui.scrub.value); hold = 0; });
+  ui.scrub.addEventListener('input', () => { t = Number(ui.scrub.value); });
   const endScrub = () => { scrubbing = false; };
   ui.scrub.addEventListener('pointerup', endScrub);
   ui.scrub.addEventListener('pointercancel', endScrub);
+  ui.scrub.addEventListener('lostpointercapture', endScrub);
   ui.scrub.addEventListener('change', endScrub);
   ui.trail.addEventListener('change', () => {
-    cache.forEach((p) => p.then((s) => { s.trail.visible = ui.trail.checked; s.startRing.visible = ui.trail.checked; }));
+    show.trail.visible = ui.trail.checked;
+    show.startRing.visible = ui.trail.checked;
   });
 
+  const selectRadio = (options, selected) => {
+    options.forEach((option) => {
+      const active = option === selected;
+      option.setAttribute('aria-checked', String(active));
+      option.tabIndex = active ? 0 : -1;
+    });
+  };
   const radio = (sel, fn) => {
     const btns = qa(sel);
+    selectRadio(btns, btns.find((b) => b.getAttribute('aria-checked') === 'true'));
     btns.forEach((b) => b.addEventListener('click', () => {
-      btns.forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+      selectRadio(btns, b);
       fn(b);
     }));
     if (window.__radioKeys) window.__radioKeys(btns[0].parentNode);
@@ -548,41 +582,87 @@ async function start() {
   });
   radio('[data-robot]', async (b) => {
     const name = b.dataset.robot;
+    requestedShow = name;
+    rolloutMessage = '';
+    view.setAttribute('aria-busy', String(name !== show.name));
     if (name === show.name) return;
-    view.classList.add('is-swapping');
-    const [next] = await Promise.all([getShow(name), new Promise((r) => setTimeout(r, 260))]);
+    rolloutMessage = 'Loading selected rollout…';
+    let next;
+    try {
+      next = await getShow(name);
+    } catch (err) {
+      if (requestedShow !== name) return;
+      console.error(err);
+      view.setAttribute('aria-busy', 'false');
+      rolloutMessage = 'Could not load the selected rollout. Try again.';
+      const options = qa('[data-robot]');
+      const current = options.find((option) => option.dataset.robot === show.name);
+      selectRadio(options, current);
+      if (document.activeElement === b) current.focus();
+      return;
+    }
+    if (requestedShow !== name || show.name === name) return;
+    view.setAttribute('aria-busy', 'false');
+    rolloutMessage = '';
     scene.remove(show.root);
     show = next;
     show.trail.visible = ui.trail.checked;
     show.startRing.visible = ui.trail.checked;
     scene.add(show.root);
     t = 0;
-    hold = 0;
     lastPhase = '';
-    lastOk = null;
+    lastVerdict = '';
     buildSpark();
     const cam = qa('[data-cam]').find((x) => x.getAttribute('aria-checked') === 'true');
     camMode = cam ? cam.dataset.cam : 'orbit';
     goTo(camMode === 'top' ? topPose() : homePose(), 0);
     setPlaying(!reduce || playing);
-    if (ui.fallback) ui.fallback.src = `./assets/img/${{ 'learn2push-chair': 'touch-6000', 'l2p-tall-box': 'taller', 'l2p-slippery-box': 'slippery' }[name]}.webp`;
-    requestAnimationFrame(() => view.classList.remove('is-swapping'));
   });
-  // warm the other rollouts once the first is on screen
-  setTimeout(() => { getShow('l2p-tall-box'); getShow('l2p-slippery-box'); }, 1500);
 
   // engage: allow wheel zoom after a click inside the view, drop it when the pointer leaves
   canvas.addEventListener('pointerdown', () => {
     host.classList.add('was-dragged');
     controls.enableZoom = true;
     tween = null;
-  });
+  }, { capture: true });
   view.addEventListener('pointerleave', () => { controls.enableZoom = false; });
+
+  const angleStep = THREE.MathUtils.degToRad(10);
+  function moveCamera(horizontal, vertical, zoom) {
+    tween = null;
+    const offset = camera.position.clone().sub(controls.target);
+    const azimuth = Math.atan2(offset.y, offset.x) + horizontal * angleStep;
+    const elevation = THREE.MathUtils.clamp(
+      Math.atan2(offset.z, Math.hypot(offset.x, offset.y)) + vertical * angleStep,
+      Math.PI / 2 - controls.maxPolarAngle,
+      Math.PI / 2 - 0.001,
+    );
+    const distance = THREE.MathUtils.clamp(offset.length() * zoom, controls.minDistance, controls.maxDistance);
+    camera.position.copy(controls.target).add(offset.set(
+      distance * Math.cos(elevation) * Math.cos(azimuth),
+      distance * Math.cos(elevation) * Math.sin(azimuth),
+      distance * Math.sin(elevation),
+    ));
+  }
+
+  const rotationKeys = {
+    ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1],
+  };
   view.addEventListener('keydown', (e) => {
+    if (e.shiftKey && e.key in rotationKeys) {
+      e.preventDefault();
+      moveCamera(...rotationKeys[e.key], 1);
+      return;
+    }
+    if (e.key === '+' || e.key === '-' || e.key === '=') {
+      e.preventDefault();
+      moveCamera(0, 0, e.key === '-' ? 1.15 : 1 / 1.15);
+      return;
+    }
     if (e.key === ' ' || e.key === 'k') { e.preventDefault(); setPlaying(!playing); }
     if (e.key === 'ArrowRight') { e.preventDefault(); t = Math.min(show.dur, t + 0.5); }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); t = Math.max(0, t - 0.5); hold = 0; }
-    if (e.key === 'Home' || e.key === '0') { t = 0; hold = 0; }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); t = Math.max(0, t - 0.5); }
+    if (e.key === 'Home' || e.key === '0') { e.preventDefault(); t = 0; }
   });
-  canvas.addEventListener('dblclick', () => { t = 0; hold = 0; setPlaying(true); });
+  canvas.addEventListener('dblclick', restart);
 }

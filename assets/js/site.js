@@ -1,12 +1,10 @@
-// Reach to Push: page behaviour. Videos, film, lightbox, charts, method diagram, citation.
-// The contact section is assets/js/touch.js, the failure analysis assets/js/fails.js, the 3D replay assets/js/replay.js.
+// Reach to Push: hero video, results chart, method figure and citation.
 (() => {
   const doc = document.documentElement;
   doc.classList.add('js');
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
-  const lightbox = $('[data-lightbox]');
   const NS = 'http://www.w3.org/2000/svg';
   const svgEl = (tag, attrs = {}, parent) => {
     const n = document.createElementNS(NS, tag);
@@ -37,25 +35,16 @@
   }
   window.__radioKeys = radioKeys;
 
-  /* ---------- header + active section ---------- */
-  const bar = $('.bar');
-  const onScroll = () => bar && bar.classList.toggle('is-scrolled', window.scrollY > 8);
-  onScroll();
-  window.addEventListener('scroll', onScroll, { passive: true });
-  const navLinks = $$('.nav a');
-  const sections = navLinks.map((a) => $(a.getAttribute('href'))).filter(Boolean);
-  if ('IntersectionObserver' in window && sections.length) {
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        if (!e.isIntersecting) return;
-        navLinks.forEach((a) => a.classList.toggle('is-active', a.getAttribute('href') === '#' + e.target.id));
-      });
-    }, { rootMargin: '-45% 0px -50% 0px' });
-    sections.forEach((s) => io.observe(s));
+  /* ---------- header ---------- */
+  const header = $('header.bar');
+  if (header) {
+    const onScroll = () => header.classList.toggle('is-scrolled', window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
   }
 
   /* ---------- reveal on scroll ---------- */
-  const revealTargets = $$('.head, .film__stage, .touch, .replay, .diagram-card, .method-row, .results, .range-strip, .settle, .clips--5, .objects, .hbars-card, .fx, .paper, .cite, .related');
+  const revealTargets = $$('.head, .abstract, .fig2-card, .touch, .replay, .results, .shelf, .fx, .cite, .related');
   if (!reduce && 'IntersectionObserver' in window) {
     revealTargets.forEach((el) => el.classList.add('reveal'));
     const io = new IntersectionObserver((entries) => {
@@ -75,7 +64,7 @@
     let userPaused = false;
     const setHeroState = () => {
       heroToggle.classList.toggle('is-paused', heroVideo.paused);
-      heroToggle.setAttribute('aria-label', heroVideo.paused ? 'Play background video' : 'Pause background video');
+      heroToggle.setAttribute('aria-label', heroVideo.paused ? 'Play demo video' : 'Pause demo video');
     };
     if (reduce) { heroVideo.removeAttribute('autoplay'); heroVideo.pause(); userPaused = true; }
     heroVideo.addEventListener('play', setHeroState);
@@ -88,99 +77,6 @@
       if (userPaused) return;
       if (vis) heroVideo.play().catch(() => {}); else heroVideo.pause();
     }, { threshold: 0.05 });
-  }
-
-  /* ---------- film ---------- */
-  const film = $('#film-video');
-  const stage = $('.film__stage');
-  const chapterBtns = $$('.chapters button');
-  const chapterTimes = chapterBtns.map((b) => Number(b.dataset.t));
-  function startFilm(at) {
-    if (!film) return;
-    if (!stage.classList.contains('is-started')) {
-      stage.classList.add('is-started');
-      film.controls = true;
-      film.preload = 'auto';
-    }
-    if (typeof at === 'number') film.currentTime = at;
-    film.play().catch(() => {});
-  }
-  if (film) {
-    $('[data-film-start]').addEventListener('click', () => startFilm());
-    chapterBtns.forEach((b) => b.addEventListener('click', () => startFilm(Number(b.dataset.t))));
-    film.addEventListener('timeupdate', () => {
-      const t = film.currentTime;
-      chapterBtns.forEach((b, i) => {
-        const a = chapterTimes[i];
-        const z = i + 1 < chapterTimes.length ? chapterTimes[i + 1] : film.duration || 136.2;
-        const on = t >= a && t < z;
-        b.classList.toggle('is-on', on);
-        b.style.setProperty('--p', on ? ((t - a) / (z - a)).toFixed(3) : t >= z ? 1 : 0);
-      });
-    });
-    film.addEventListener('play', () => { if (heroVideo && !heroVideo.paused) heroVideo.pause(); });
-    $$('[data-play-film]').forEach((a) => a.addEventListener('click', (e) => {
-      e.preventDefault();
-      $('#film').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-      startFilm(0);
-    }));
-  }
-
-  /* ---------- inline clips: load and play only while visible ---------- */
-  const clips = $$('.clip');
-  const clipVideos = $$('video[data-lazy]');
-  if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        const v = e.target;
-        if (e.isIntersecting) {
-          if (!v.src) { v.src = v.dataset.lazy; v.preload = 'auto'; }
-          if (!reduce && !(lightbox && lightbox.open)) v.play().catch(() => {});
-        } else if (!v.paused) {
-          v.pause();
-        }
-      });
-    }, { threshold: 0.35 });
-    clipVideos.forEach((v) => io.observe(v));
-  } else {
-    clipVideos.forEach((v) => { v.src = v.dataset.lazy; });
-  }
-
-  /* ---------- lightbox ---------- */
-  const lbVideo = $('[data-lb-video]');
-  let lbIndex = 0;
-  function openClip(i) {
-    lbIndex = (i + clips.length) % clips.length;
-    const c = clips[lbIndex];
-    $('[data-lb-title]').textContent = c.dataset.title;
-    $('[data-lb-sub]').textContent = c.dataset.sub;
-    $('[data-lb-count]').textContent = `${lbIndex + 1} / ${clips.length}`;
-    lbVideo.poster = c.dataset.poster;
-    lbVideo.src = c.dataset.src;
-    lbVideo.loop = true;
-    if (!lightbox.open) {
-      clipVideos.forEach((v) => v.pause());
-      if (typeof lightbox.showModal === 'function') lightbox.showModal();
-      else { window.open(c.dataset.src, '_blank'); return; }
-    }
-    lbVideo.play().catch(() => {});
-  }
-  clips.forEach((c, i) => c.addEventListener('click', () => openClip(i)));
-  if (lightbox) {
-    $('[data-lb-close]').addEventListener('click', () => lightbox.close());
-    $('[data-lb-next]').addEventListener('click', () => openClip(lbIndex + 1));
-    $('[data-lb-prev]').addEventListener('click', () => openClip(lbIndex - 1));
-    lightbox.addEventListener('click', (e) => { if (e.target === lightbox) lightbox.close(); });
-    lightbox.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowRight' && e.target !== lbVideo) openClip(lbIndex + 1);
-      if (e.key === 'ArrowLeft' && e.target !== lbVideo) openClip(lbIndex - 1);
-    });
-    lightbox.addEventListener('close', () => {
-      lbVideo.pause();
-      lbVideo.removeAttribute('src');
-      lbVideo.load();
-      clips[lbIndex].focus({ preventScroll: true });
-    });
   }
 
   /* ---------- results chart (Table III) ---------- */
@@ -288,102 +184,123 @@
     new ResizeObserver(() => drawChart(shown)).observe(chartEl);
   }
 
-  /* ---------- reward curriculum chart ---------- */
-  const curric = $('[data-curric-chart]');
-  const phaseNote = $('[data-phase-note]');
-  const PHASES = [
-    { a: 0, b: 2800, name: 'Discover contact', note: '<b>Discover contact.</b> A high reach weight (2.5) pulls the hand to the sampled target before object-pose rewards are informative.' },
-    { a: 2800, b: 4800, name: 'Learn transport', note: '<b>Learn transport.</b> After 2.8K iterations the reach weight drops to 0.63, and pose and goal-velocity rewards take over.' },
-    { a: 4800, b: 6000, name: 'Refine pose', note: '<b>Refine the final pose.</b> After 4.8K iterations a completion reward (4.0) pays only within 5 cm and 5° of the goal. Training runs to 22.4K iterations, then a settling stage.' },
-  ];
-  function drawCurric() {
-    const W = curric.clientWidth; const H = curric.clientHeight;
-    const pad = { l: 34, r: 12, t: 26, b: 34 };
-    const iw = W - pad.l - pad.r; const ih = H - pad.t - pad.b;
-    const X = (it) => pad.l + (it / 6000) * iw; const Y = (w) => pad.t + ih - (w / 4.5) * ih;
-    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Reward weights over training: reach weight 2.5 until 2.8K iterations, then 0.63; completion weight 0 until 4.8K iterations, then 4.0.' });
-    const grid = svgEl('g', { class: 'grid' }, svg);
-    [0, 1, 2, 3, 4].forEach((v) => {
-      if (v) svgEl('line', { x1: pad.l, x2: W - pad.r, y1: Y(v), y2: Y(v) }, grid);
-      svgEl('text', { x: pad.l - 8, y: Y(v) + 4, class: 'tick', 'text-anchor': 'end' }, svg).textContent = v;
+  /* ---------- interactive Fig. 2 ---------- */
+  const figHost = $('[data-fig2]');
+  const figCaption = $('[data-fig2-caption]');
+  const figImg = figHost && $('img', figHost);
+  const FIG_PROMPT = 'Fig. 2. Hover over, focus or tap a label to explore the policy architecture.';
+  const FIG_LABELS = {
+    sim: ['Simulation environment', 'Spot uses its arm to push an object and its legs to reposition and stabilize its body.'],
+    goal: ['Goal pose', 'The green chair shows the target position and orientation for the object.'],
+    prev: ['Previous action', 'The previous command feeds back into the input used to build the observation history.'],
+    hist: ['Observation history', 'Recent observations and actions provide context to the adapted encoder.'],
+    adapted: ['Adapted LSTM encoder', 'The adapted encoder estimates the context latent from recent observations and actions.'],
+    priv: ['Privileged information', 'The simulator supplies object information to the training encoder.'],
+    lstm: ['Privileged LSTM encoder', 'The training encoder compresses simulator-provided information into a latent. This latent supervises the adapted encoder.'],
+    latent: ['Latent z', 'A compact context vector conditions the high-level actor. The trained parametric policy’s latent converged to a near-constant value.'],
+    sup: ['Supervise', 'The adapted encoder learns to match the privileged encoder’s latent.'],
+    reg: ['Regularize', 'The training objective also keeps the privileged latent close to the adapted latent.'],
+    test: ['Testing path', 'The architecture conditions the actor on the adapted encoder’s output at test time. The paper treats the trained parametric controller as a policy on current state because its latent is nearly constant.'],
+    train: ['Training path', 'The actor is conditioned on the output of the privileged encoder during training.'],
+    obs: ['Current observation', 'The actor receives base motion, projected gravity, previous action, arm state and relative poses for the hand, object and goal.'],
+    hl: ['High-level actor', 'A policy trained with PPO at 50 Hz coordinates planar base motion, torso pose and six arm joints.'],
+    arm: ['Six arm-joint commands', 'Joint impedance controllers track the arm targets while the gripper stays fixed.'],
+    vel: ['Velocity command', 'The high-level actor sends forward speed, lateral speed and yaw rate to the locomotion controller.'],
+    ll: ['Low-level locomotion policy', 'The frozen controller converts the base command and the robot’s proprioceptive state into twelve leg-joint targets.'],
+    prop: ['Proprioceptive state', 'Joint and body measurements let the locomotion controller track commands while stabilizing the robot.'],
+    leg: ['Twelve leg-joint commands', 'These joint targets execute the locomotion needed to approach, push and settle.'],
+    step2: ['Step 2 · High-level training', 'The locomotion policy stays frozen while the high-level actor learns to coordinate the base and arm for pushing.'],
+    step1: ['Step 1 · Low-level training', 'The robot learns to walk while the arm tracks randomly resampled targets, exposing the legs to disturbances from the upper body.'],
+  };
+
+  function wireFigure(svg) {
+    const hits = $$('[data-hit]', svg);
+    let hovered = null;
+    let focused = null;
+    let selected = null;
+    let active = null;
+
+    function showActiveHit() {
+      const next = hovered || focused || selected;
+      if (next === active) return;
+      active?.classList.remove('is-active');
+      active = next;
+      active?.classList.add('is-active');
+      if (!active) {
+        figCaption.textContent = FIG_PROMPT;
+        return;
+      }
+      const [label, explanation] = FIG_LABELS[active.dataset.hit];
+      const title = document.createElement('strong');
+      title.textContent = `${label}. `;
+      figCaption.replaceChildren(title, explanation);
+    }
+
+    hits.forEach((hit) => {
+      hit.setAttribute('aria-label', FIG_LABELS[hit.dataset.hit][0]);
+      hit.setAttribute('aria-pressed', 'false');
+      hit.addEventListener('pointerenter', (event) => {
+        if (event.pointerType === 'touch') return;
+        hovered = hit;
+        showActiveHit();
+      });
+      hit.addEventListener('pointerleave', () => {
+        if (hovered === hit) hovered = null;
+        showActiveHit();
+      });
+      hit.addEventListener('focus', () => {
+        if (!hit.matches(':focus-visible')) return;
+        hovered = null;
+        focused = hit;
+        hit.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        showActiveHit();
+      });
+      hit.addEventListener('blur', () => {
+        if (focused === hit) focused = null;
+        showActiveHit();
+      });
+
+      function selectHit() {
+        const next = selected === hit ? null : hit;
+        selected?.setAttribute('aria-pressed', 'false');
+        selected = next;
+        selected?.setAttribute('aria-pressed', 'true');
+        showActiveHit();
+      }
+
+      hit.addEventListener('click', selectHit);
+      hit.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          if (!event.repeat) selectHit();
+        } else if (event.key === 'Escape') {
+          selected?.setAttribute('aria-pressed', 'false');
+          hovered = focused = selected = null;
+          showActiveHit();
+        }
+      });
     });
-    svgEl('line', { x1: pad.l, x2: W - pad.r, y1: Y(0), y2: Y(0), class: 'base' }, svg);
-    [0, 2000, 4000, 6000].forEach((it) => {
-      svgEl('text', { x: X(it), y: H - 12, class: 'tick', 'text-anchor': it === 0 ? 'start' : it === 6000 ? 'end' : 'middle' }, svg).textContent = it ? `${it / 1000}K` : '0';
-    });
-    PHASES.forEach((p, i) => {
-      const g = svgEl('g', { class: 'phase-band', tabindex: 0, role: 'button', 'aria-label': p.note.replace(/<[^>]+>/g, '') }, svg);
-      svgEl('rect', { x: X(p.a), y: pad.t - 18, width: X(p.b) - X(p.a), height: ih + 18 }, g);
-      svgEl('text', { x: X(p.a) + 6, y: pad.t - 6, class: 'ph-label' }, g).textContent = p.name.toUpperCase();
-      if (i) svgEl('line', { x1: X(p.a), x2: X(p.a), y1: pad.t - 18, y2: Y(0), stroke: 'rgba(255,255,255,.14)', 'stroke-width': 1 }, svg);
-      const on = () => {
-        $$('.phase-band', svg).forEach((b) => b.classList.toggle('is-hot', b === g));
-        phaseNote.innerHTML = p.note;
-      };
-      g.addEventListener('pointerenter', on);
-      g.addEventListener('focus', on);
-      g.addEventListener('click', on);
-    });
-    svg.addEventListener('pointerleave', () => $$('.phase-band', svg).forEach((b) => b.classList.remove('is-hot')));
-    const line = (d, color) => { const p = svgEl('path', { d, fill: 'none', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'pointer-events': 'none' }, svg); p.style.stroke = color; };
-    line(`M${X(0)} ${Y(2.5)} H${X(2800)} V${Y(0.63)} H${X(6000)}`, 'var(--reach)');
-    line(`M${X(0)} ${Y(0)} H${X(4800)} V${Y(4)} H${X(6000)}`, 'var(--done)');
-    const lab = (x, y, t, anchor = 'start') => { const n = svgEl('text', { x, y, class: 'val', 'text-anchor': anchor, 'pointer-events': 'none' }, svg); n.textContent = t; };
-    lab(X(1400), Y(2.5) - 8, '2.5', 'middle');
-    lab(X(5400), Y(0.63) - 8, '0.63', 'middle');
-    lab(X(5400), Y(4) - 8, '4.0', 'middle');
-    curric.textContent = '';
-    curric.appendChild(svg);
-  }
-  if (curric) {
-    drawCurric();
-    phaseNote.innerHTML = PHASES[0].note;
-    new ResizeObserver(drawCurric).observe(curric);
+    figCaption.textContent = FIG_PROMPT;
   }
 
-  /* ---------- method diagram ---------- */
-  const diagram = $('[data-diagram]');
-  const caption = $('[data-diagram-caption]');
-  const CAPTIONS = {
-    target: '<b>Reach target.</b> One point per episode, sampled on a box around the object or on a cached point cloud of its mesh. Used only in the reward; the policy never sees it.',
-    reward: '<b>Reward curriculum.</b> Reach the target first; then object pose, velocity toward the goal, staying upright and a completion bonus take over. A settling stage teaches it to stop.',
-    obs: '<b>Observation.</b> Base velocity, gravity direction, previous action, arm joint state, hand-to-object and object-to-goal offsets, and relative rotations.',
-    actor: '<b>High-level actor.</b> A 512–256–128 MLP trained with PPO at 50 Hz. One policy coordinates the base, the torso and all six arm joints. The code also has a teacher–student LSTM adaptation module, but its latent converged to a near-constant value, so no result is attributed to it.',
-    loco: '<b>Locomotion policy.</b> Pretrained while the arm tracked random targets, so the legs already handle upper-body disturbances. Frozen during task learning.',
-    arm: '<b>Arm controllers.</b> Joint impedance controllers track the six arm-joint targets. The gripper stays fixed: no grasp.',
-    robot: '<b>Arm contact.</b> The hand pushes the object while the legs reposition and stabilize the body. Unintended contact with other links is penalized.',
-  };
-  const DEFAULT_CAPTION = 'Hover or focus a block to see what it does.';
-  if (diagram) {
-    const nodes = $$('.dg-node', diagram);
-    const edges = $$('.dg-edge', diagram);
-    const focusNode = (id) => {
-      diagram.classList.add('is-focus');
-      const hot = new Set([id]);
-      edges.forEach((e) => {
-        const ends = e.dataset.e.split(' ');
-        const on = ends.includes(id);
-        e.classList.toggle('is-hot', on);
-        if (on) ends.forEach((n) => hot.add(n));
-      });
-      nodes.forEach((n) => n.classList.toggle('is-hot', hot.has(n.dataset.node)));
-      caption.innerHTML = CAPTIONS[id] || DEFAULT_CAPTION;
-    };
-    const clear = () => {
-      diagram.classList.remove('is-focus');
-      nodes.forEach((n) => n.classList.remove('is-hot'));
-      edges.forEach((e) => e.classList.remove('is-hot'));
-      caption.textContent = DEFAULT_CAPTION;
-    };
-    nodes.forEach((n) => {
-      n.addEventListener('pointerenter', () => focusNode(n.dataset.node));
-      n.addEventListener('focus', () => focusNode(n.dataset.node));
-      n.addEventListener('click', () => focusNode(n.dataset.node));
-      n.addEventListener('blur', clear);
-      n.setAttribute('role', 'button');
-      n.setAttribute('aria-label', (CAPTIONS[n.dataset.node] || '').replace(/<[^>]+>/g, ''));
-    });
-    diagram.addEventListener('pointerleave', clear);
+  if (figImg && figCaption) {
+    fetch(figImg.src)
+      .then((response) => {
+        if (!response.ok) throw new Error(`Figure HTTP ${response.status}`);
+        return response.text();
+      })
+      .then((source) => {
+        const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
+        if (svg.localName !== 'svg') return;
+        const figure = document.importNode(svg, true);
+        const hits = $$('[data-hit]', figure);
+        if (!hits.length || hits.some((hit) => !FIG_LABELS[hit.dataset.hit])) return;
+        figure.setAttribute('width', figImg.getAttribute('width'));
+        figure.setAttribute('height', figImg.getAttribute('height'));
+        figImg.replaceWith(figure);
+        wireFigure(figure);
+      })
+      .catch(() => { /* The original figure remains available as an image. */ });
   }
 
   /* ---------- citation ---------- */

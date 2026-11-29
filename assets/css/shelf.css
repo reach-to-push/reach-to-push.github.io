@@ -1,0 +1,202 @@
+.shelf {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.shelf__stage {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 4 / 3;
+  min-height: 380px;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  background: radial-gradient(ellipse at 50% 41%, #262c30, #15191c 49%, #090b0d 84%);
+}
+
+.shelf__stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  cursor: grab;
+}
+
+.shelf__stage canvas:active { cursor: grabbing; }
+
+.shelf__stage:not([data-state="ready"]) canvas {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.shelf__label {
+  position: absolute;
+  inset: auto 18px 18px;
+  display: grid;
+  gap: 2px;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.shelf__label b { font-size: 1.07rem; font-weight: 550; }
+.shelf__label span { color: var(--ink-2); font-size: .82rem; }
+.shelf__label span:empty { display: none; }
+
+.shelf__help {
+  position: absolute;
+  inset: 16px 16px auto auto;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #0a0c0ed9;
+  color: var(--ink-2);
+  font-size: .78rem;
+  pointer-events: none;
+}
+
+.shelf__stage:not([data-state="ready"]) .shelf__help { visibility: hidden; }
+
+.shelf__loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 32px;
+  text-align: center;
+  color: var(--ink-2);
+  font-size: .88rem;
+  pointer-events: none;
+}
+
+.shelf__stage[data-state="unavailable"] .spinner { display: none; }
+
+.shelf__stage[data-state="ready"] .shelf__loading {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.shelf__side { min-width: 0; }
+.shelf__list { display: grid; align-items: start; gap: 7px; }
+.shelf__group-label { color: var(--ink-2); font: 550 .81rem/1.3 var(--sans); }
+.shelf__group-label:not(:first-child) { margin-top: 6px; }
+
+.shelf__options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.shelf__options button {
+  min-height: 36px;
+  padding: 6px 9px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: .81rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.shelf__options button:hover { border-color: var(--line-2); color: var(--ink); }
+
+.shelf__options button[aria-checked="true"] {
+  border-color: color-mix(in srgb, var(--goal) 40%, transparent);
+  background: var(--goal-wash);
+  color: var(--goal-ink);
+}
+
+.shelf__bars {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.shelf__bars h3 { color: var(--ink); font: 600 .94rem/1.3 var(--sans); }
+
+.shelf__bars p {
+  margin: 5px 0 12px;
+  color: var(--ink-2);
+  font-size: .78rem;
+  line-height: 1.5;
+}
+
+.shelf__bars .hbars {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shelf__bars .hbar {
+  display: grid;
+  grid-template-columns: minmax(122px, .9fr) minmax(50px, 1fr) 48px;
+  align-items: center;
+  gap: 8px;
+  font-size: .77rem;
+}
+
+.shelf__bars .hbar__name { color: var(--ink-2); }
+
+.shelf__bars .hbar__track {
+  position: relative;
+  height: 6px;
+  border-radius: 5px;
+  background: var(--surface-2);
+}
+
+.shelf__bars .hbar__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--v);
+  border-radius: 5px;
+  background: #578c70;
+}
+
+.shelf__bars .hbar__val { text-align: right; font: 600 .76rem var(--mono); }
+.shelf__bars .hbar.is-selected .hbar__name { color: var(--ink); }
+.shelf__bars .hbar.is-selected .hbar__fill { background: var(--goal); }
+
+.shelf__interval {
+  position: absolute;
+  inset: 0 auto 0 var(--lo);
+  width: calc(var(--hi) - var(--lo));
+  border-inline: 1px solid var(--ink);
+}
+
+.shelf__interval::before {
+  position: absolute;
+  top: 50%;
+  width: 100%;
+  height: 1px;
+  background: var(--ink);
+  content: "";
+}
+
+@media (max-width: 840px) {
+  .shelf { grid-template-columns: minmax(0, 1fr); }
+  .shelf__stage { aspect-ratio: 16 / 11; min-height: 280px; max-height: 500px; }
+}
+
+@media (pointer: coarse) {
+  .shelf__options button { min-height: 44px; }
+}
+
+@media (max-width: 400px) {
+  .shelf__label { inset: auto 12px 12px; }
+  .shelf__help { inset: 12px 12px auto auto; }
+  .shelf__bars .hbar { grid-template-columns: 109px minmax(34px, 1fr) 43px; }
+}

@@ -1,0 +1,145 @@
+[
+ {
+  "id": "sappington_chair",
+  "label": "Sappington chair",
+  "group": "train",
+  "file": "./assets/objects/sappington_chair.glb",
+  "size": [
+   0.74,
+   0.89,
+   0.745
+  ]
+ },
+ {
+  "id": "armchair",
+  "label": "Cantilever chair",
+  "group": "chair",
+  "file": "./assets/objects/armchair.glb",
+  "size": [
+   0.519,
+   0.533,
+   0.808
+  ]
+ },
+ {
+  "id": "bevo_ottoman",
+  "label": "Bevo ottoman chair",
+  "group": "chair",
+  "file": "./assets/objects/bevo_ottoman.glb",
+  "size": [
+   0.653,
+   0.531,
+   0.437
+  ]
+ },
+ {
+  "id": "armchair_chairs",
+  "label": "Armchair",
+  "group": "chair",
+  "file": "./assets/objects/armchair_chairs.glb",
+  "size": [
+   1.118,
+   0.963,
+   0.855
+  ]
+ },
+ {
+  "id": "sedie_chair",
+  "label": "Sedie chair",
+  "group": "chair",
+  "file": "./assets/objects/sedie_chair.glb",
+  "size": [
+   0.622,
+   0.579,
+   0.843
+  ]
+ },
+ {
+  "id": "chair_wire",
+  "label": "Wire chair",
+  "group": "chair",
+  "file": "./assets/objects/chair_wire.glb",
+  "size": [
+   0.514,
+   0.551,
+   0.831
+  ]
+ },
+ {
+  "id": "chair_desk",
+  "label": "Desk chair",
+  "group": "chair",
+  "file": "./assets/objects/chair_desk.glb",
+  "size": [
+   0.671,
+   0.65,
+   0.856
+  ]
+ },
+ {
+  "id": "chair_array",
+  "label": "Chair array",
+  "group": "chair",
+  "file": "./assets/objects/chair_array.glb",
+  "size": [
+   0.551,
+   0.629,
+   0.756
+  ]
+ },
+ {
+  "id": "table_trolley_b01_01",
+  "label": "Table trolley",
+  "group": "other",
+  "file": "./assets/objects/table_trolley_b01_01.glb",
+  "size": [
+   0.738,
+   1.22,
+   0.855
+  ]
+ },
+ {
+  "id": "wire_computer_cart_a01_01",
+  "label": "Wire computer cart",
+  "group": "other",
+  "file": "./assets/objects/wire_computer_cart_a01_01.glb",
+  "size": [
+   0.897,
+   0.694,
+   1.027
+  ]
+ },
+ {
+  "id": "anza_large",
+  "label": "Anza planter",
+  "group": "other",
+  "file": "./assets/objects/anza_large.glb",
+  "size": [
+   0.864,
+   0.864,
+   0.917
+  ]
+ },
+ {
+  "id": "roxana_round_coffee_table",
+  "label": "Roxana round table",
+  "group": "other",
+  "file": "./assets/objects/roxana_round_coffee_table.glb",
+  "size": [
+   0.826,
+   0.826,
+   0.432
+  ]
+ },
+ {
+  "id": "steel_box_truck_a01_01",
+  "label": "Steel box truck",
+  "group": "other",
+  "file": "./assets/objects/steel_box_truck_a01_01.glb",
+  "size": [
+   0.776,
+   1.449,
+   0.871
+  ]
+ }
+]
