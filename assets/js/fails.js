@@ -1,6 +1,7 @@
-// Reach to Push: failure analysis. One rendered episode per failure mode, synced to a trace of the signal that defines
-// the mode; the paper's Fig. 6 curve (failure rate vs. the object property that drives it) with that episode marked;
-// and Fig. 7 (inside vs. outside the training range). Data: assets/data/failures.json (onion_skin/site_reach_data.py).
+// Reach to Push: failure analysis. One recorded episode per failure mode, replayed in 3D (assets/push/fail; the
+// rendered film is the fallback without WebGL) and synced to a trace of the signal that defines the mode; the paper's
+// Fig. 6 curve (failure rate vs. the object property that drives it) with that episode marked; and Fig. 7 (inside vs.
+// outside the training range) as paired columns. Data: assets/data/failures.json (onion_skin/site_reach_data.py).
 (() => {
   const host = document.querySelector('[data-fx]');
   if (!host) return;
@@ -57,7 +58,10 @@
     },
   };
 
-  const video = q('[data-fx-video]');
+  const film = q('[data-fx-video]');
+  let video = film; // the 3D player once it is ready; it answers like the <video>
+  let view3d = null;
+  let motion = null;
   const ui = {
     modes: qa('[data-fx-modes] button'), detail: q('[data-fx-detail]'), trace: q('[data-fx-trace]'), curve: q('[data-fx-curve]'),
     tip: q('[data-fx-tip]'), why: q('[data-fx-why]'), inout: q('[data-fx-inout]'), q: q('[data-fx-q]'), speed: q('[data-fx-speed]'),
@@ -255,43 +259,55 @@
     ui.curve.insertBefore(svg, ui.tip);
   }
 
-  // ---------- Fig. 7: inside vs outside the training range, one row per mode
+  // ---------- Fig. 7: inside vs outside the training range, a pair of columns per mode
   function buildInOut() {
     ui.inout.textContent = '';
     const max = 60;
+    const H = (v) => `${(Math.min(v, max) / max) * 100}%`;
+    const fmt = (v) => (v < 1 ? v.toFixed(1) : v.toFixed(0));
+    const plot = document.createElement('div');
+    plot.className = 'iob';
+    plot.setAttribute('role', 'radiogroup');
+    plot.setAttribute('aria-label', 'Failure rate inside and outside the training range, by mode');
+    plot.innerHTML = `<div class="iob__grid" aria-hidden="true">${[60, 40, 20, 0].map((v) => `<span style="bottom:${H(v)}"><i>${v}${v === 60 ? '%' : ''}</i></span>`).join('')}</div>`;
     data.modes.forEach((f) => {
       const m = MODES[f.mode];
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = 'io';
-      row.dataset.mode = f.mode;
-      row.style.setProperty('--fx', m.color);
-      const P = (v) => `${(Math.min(v, max) / max) * 100}%`;
-      const fmt = (v) => (v < 1 ? v.toFixed(1) : v.toFixed(0));
+      const g = document.createElement('button');
+      g.type = 'button';
+      g.className = 'iob__g';
+      g.dataset.mode = f.mode;
+      g.setAttribute('role', 'radio');
+      g.style.setProperty('--fx', m.color);
       const ratio = f.outside.rate / f.inside.rate;
-      const verdict = ratio >= 1.5 ? `${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)}× outside` : 'not higher outside';
-      row.setAttribute('aria-label', `${m.name}: ${f.inside.rate.toFixed(1)}% inside the training range (${f.inside.label}), ${f.outside.rate.toFixed(1)}% outside (${f.outside.label}).`);
-      row.innerHTML = `
-        <span class="io__name">${m.name}<small>${f.outside.label}</small></span>
-        <span class="io__track">
-          <i class="io__ci io__ci--in" style="left:${P(f.inside.lo)};width:calc(${P(f.inside.hi)} - ${P(f.inside.lo)})"></i>
-          <i class="io__ci io__ci--out" style="left:${P(f.outside.lo)};width:calc(${P(f.outside.hi)} - ${P(f.outside.lo)})"></i>
-          <i class="io__link" style="left:${P(Math.min(f.inside.rate, f.outside.rate))};width:calc(${P(Math.max(f.inside.rate, f.outside.rate))} - ${P(Math.min(f.inside.rate, f.outside.rate))})"></i>
-          <i class="io__dot io__dot--in" style="left:${P(f.inside.rate)}"><b>${fmt(f.inside.rate)}</b></i>
-          <i class="io__dot io__dot--out" style="left:${P(f.outside.rate)}"><b>${fmt(f.outside.rate)}</b></i>
-        </span>
-        <span class="io__v">${verdict}</span>`;
-      row.addEventListener('click', () => select(f.mode));
-      ui.inout.appendChild(row);
+      const verdict = ratio >= 1.5 ? `${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)}×` : 'not higher';
+      g.setAttribute('aria-label', `${m.name}: ${f.inside.rate.toFixed(1)}% inside the training range (${f.inside.label}), ${f.outside.rate.toFixed(1)}% outside (${f.outside.label}).`);
+      const col = (side, cls) => `<span class="iob__slot iob__slot--${cls}" style="--h:${H(side.rate)};--lo:${H(side.lo)};--hi:${H(side.hi)}"><i class="iob__bar"></i><i class="iob__ci"></i><b>${fmt(side.rate)}</b></span>`;
+      g.innerHTML = `<span class="iob__cols">${col(f.inside, 'in')}${col(f.outside, 'out')}</span>
+        <span class="iob__name">${m.name}</span><span class="iob__cond">${f.outside.label}</span><span class="iob__x${ratio >= 1.5 ? '' : ' is-flat'}">${verdict}</span>`;
+      g.addEventListener('click', () => select(f.mode));
+      plot.appendChild(g);
     });
-    const axis = document.createElement('div');
-    axis.className = 'io__axis';
-    axis.innerHTML = '<span></span><span class="io__ticks"><i>0</i><i>20</i><i>40</i><i>60%</i></span><span></span>';
-    ui.inout.appendChild(axis);
+    ui.inout.appendChild(plot);
     const key = document.createElement('p');
-    key.className = 'io__key';
-    key.innerHTML = '<span><i class="io__dot io__dot--in"></i>inside the training range</span><span><i class="io__dot io__dot--out"></i>outside it</span>';
+    key.className = 'iob__key';
+    key.innerHTML = '<span><i class="iob__sw iob__sw--in"></i>inside the training range</span><span><i class="iob__sw iob__sw--out"></i>outside it (condition below each mode)</span>';
     ui.inout.appendChild(key);
+    if (window.__radioKeys) window.__radioKeys(plot);
+  }
+
+  // ---------- the 3D replay of the selected episode
+  async function start3d() {
+    const P = await import('./push3d.js');
+    if (!P.webglOk()) return;
+    const [v, mo] = await Promise.all([P.clipView(q('.fx__video'), { tight: 0.92 }), P.loadMotion('fail')]);
+    view3d = { P, ...v };
+    motion = mo;
+  }
+  function show3d() {
+    if (!view3d) return;
+    const e = motion.episodes.find((x) => x.mode === cur.mode);
+    const parts = view3d.P.shapeObject(e.object);
+    view3d.set(e, parts, cur.t);
   }
 
   function select(mode) {
@@ -299,14 +315,23 @@
     const m = MODES[mode];
     host.style.setProperty('--fx', m.color);
     ui.modes.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === mode)));
-    qa('.io').forEach((r) => r.classList.toggle('is-on', r.dataset.mode === mode));
+    qa('.iob__g').forEach((r) => {
+      const on = r.dataset.mode === mode;
+      r.classList.toggle('is-on', on);
+      r.setAttribute('aria-checked', String(on));
+      r.tabIndex = on ? 0 : -1;
+    });
     ui.q.textContent = m.q;
     ui.why.textContent = m.why;
     const out = m.outcome ? m.outcome(cur) : `${cur.outcome.charAt(0).toUpperCase()}${cur.outcome.slice(1)}.`;
     ui.detail.innerHTML = `<b>${cur.detail}.</b> ${out}`;
-    video.poster = cur.poster;
-    video.src = cur.video;
-    video.preload = 'auto';
+    if (view3d) {
+      show3d();
+    } else {
+      film.poster = cur.poster;
+      film.src = cur.video;
+      film.preload = 'auto';
+    }
     buildTrace();
     buildCurve();
     drawHead();
@@ -314,7 +339,16 @@
   }
 
   async function start() {
-    data = await fetch('./assets/data/failures.json').then((r) => r.json());
+    [data] = await Promise.all([
+      fetch('./assets/data/failures.json').then((r) => r.json()),
+      start3d().catch((err) => { console.warn('3D failure replays unavailable; showing the film.', err); view3d = null; }),
+    ]);
+    if (view3d) {
+      video = view3d.player;
+      video.loop = true;
+      film.removeAttribute('src');
+      host.classList.add('is-3d');
+    }
     ui.modes.forEach((b) => b.addEventListener('click', () => select(b.dataset.mode)));
     if (window.__radioKeys) window.__radioKeys(q('[data-fx-modes]'));
     buildInOut();

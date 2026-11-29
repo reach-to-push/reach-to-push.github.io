@@ -1,6 +1,7 @@
 // Reach to Push: where the robot touches the chair.
-// Left, the rendered rollout of one checkpoint. Right, the chair alone in its own frame, collecting every contact
-// point the physics engine reported up to the video's current simulation time. Below, the same episode as a trace.
+// Left, the recorded episode of one checkpoint replayed in 3D (assets/push/touch; the rendered film is the fallback
+// without WebGL). Right, the chair alone in its own frame, collecting every contact point the physics engine reported
+// up to the replay's current simulation time. Below, the same episode as a trace.
 // Data: assets/data/contact.json (built by onion_skin/site_reach_data.py from the recorded evaluation runs).
 
 const host = document.querySelector('[data-touch]');
@@ -63,9 +64,34 @@ if (host) {
   near.observe(host);
 }
 
+// the recorded episodes in 3D, played on the clip's timeline
+async function start3d() {
+  const P = await import('./push3d.js');
+  if (!P.webglOk()) return null;
+  const [v, motion, chair] = await Promise.all([
+    P.clipView(q('.touch__video'), { tight: 0.9 }), P.loadMotion('touch'), P.loadObject('sappington_chair'),
+  ]);
+  return {
+    ...v,
+    show(ck) {
+      const e = motion.episodes.find((x) => x.iter === ck.iter);
+      const object = chair.model.clone(true);
+      v.set(e, { object, goal: P.ghostOf(chair.model), height: chair.box.max.z }, ck.t);
+    },
+  };
+}
+
 async function start() {
-  const data = await fetch('./assets/data/contact.json').then((r) => r.json());
-  const video = q('[data-touch-video]');
+  const [data, view3d] = await Promise.all([
+    fetch('./assets/data/contact.json').then((r) => r.json()),
+    start3d().catch((err) => { console.warn('3D contact replays unavailable; showing the film.', err); return null; }),
+  ]);
+  const film = q('[data-touch-video]');
+  const video = view3d ? view3d.player : film; // the 3D player answers like the <video>
+  if (view3d) {
+    film.removeAttribute('src');
+    host.classList.add('is-3d');
+  }
   const view = q('[data-touch-view]');
   const ui = {
     rail: qa('[data-rail] button'), cap: q('[data-touch-cap]'), trace: q('[data-touch-trace]'), speed: q('[data-touch-speed]'),
@@ -237,9 +263,13 @@ async function start() {
     qa('.share__row').forEach((r, k) => r.classList.toggle('is-on', k === i));
     ui.cap.textContent = CAPTIONS[ck.iter] || '';
     ui.cap.classList.toggle('is-win', ck.iter === 5999);
-    video.poster = ck.poster;
-    video.src = ck.video;
-    video.preload = 'auto';
+    if (view3d) {
+      view3d.show(ck);
+    } else {
+      film.poster = ck.poster;
+      film.src = ck.video;
+      film.preload = 'auto';
+    }
     buildTrace();
     if (three) three.reset(ck);
     if (play && visible && !userPaused) video.play().catch(() => {});

@@ -93,8 +93,8 @@
   };
   const chartEl = $('[data-chart]');
   const tip = $('[data-tip]');
-  let metric = 'c2';
-  let shown = METRICS.c2.vals.map((g) => g.map(() => 0));
+  let metric = 'c1';
+  let shown = METRICS.c1.vals.map((g) => g.map(() => 0));
   let anim = 0;
   const topRounded = (x, y, w, h, r) => {
     if (h <= 0.5) return '';
@@ -184,11 +184,10 @@
     new ResizeObserver(() => drawChart(shown)).observe(chartEl);
   }
 
-  /* ---------- interactive Fig. 2 ---------- */
+  /* ---------- interactive Fig. 2, redrawn for the dark page ---------- */
   const figHost = $('[data-fig2]');
   const figCaption = $('[data-fig2-caption]');
   const figImg = figHost && $('img', figHost);
-  const FIG_PROMPT = 'Fig. 2. Hover over, focus or tap a label to explore the policy architecture.';
   const FIG_LABELS = {
     sim: ['Simulation environment', 'Spot uses its arm to push an object and its legs to reposition and stabilize its body.'],
     goal: ['Goal pose', 'The green chair shows the target position and orientation for the object.'],
@@ -213,12 +212,76 @@
     step1: ['Step 1 · Low-level training', 'The robot learns to walk while the arm tracks randomly resampled targets, exposing the legs to disturbances from the upper body.'],
   };
 
-  function wireFigure(svg) {
+  const FIG = { w: 456, h: 192, sim: { x: 288.092, y: 4.176, w: 158.99, h: 105.99 } }; // the robot render, in figure units
+  const INK = '#ecebe5';
+  const LINE = '#a9aaa4';
+  const MASK = '#0f1114'; // the section background: label backings keep hiding the lines behind them
+  const STROKES = {
+    'rgb(0%,0%,0%)': LINE,
+    'rgb(58.81958%,45.098877%,65.098572%)': '#c4a5e8', // training path
+    'rgb(59.999084%,29.798889%,0%)': '#f0a25c', // testing path
+    'rgb(78.039551%,20.779419%,0%)': '#ff8159', // regularize
+    'rgb(59.999084%,0%,30.198669%)': '#f472b0', // arm commands
+    'rgb(0%,11.369324%,73.728943%)': '#7aa2ff', // supervise
+    'rgb(90.19928%,90.19928%,90.19928%)': 'rgba(255,255,255,.14)',
+    'rgb(84.309387%,60.778809%,0%)': '#e9a93c',
+    'rgb(83.918762%,71.369934%,33.729553%)': '#dcc06a',
+    'rgb(50.979614%,70.199585%,39.99939%)': '#7fd6a2',
+    'rgb(42.349243%,55.688477%,74.899292%)': '#86b6ff',
+  };
+  const FILLS = {
+    'rgb(90.19928%,90.19928%,90.19928%)': 'rgba(255,255,255,.07)', // the latent columns
+    'rgb(100%,90.19928%,79.998779%)': 'rgba(233,169,60,.15)', // adapted encoder
+    'rgb(100%,94.898987%,79.998779%)': 'rgba(220,192,106,.13)', // privileged encoder
+    'rgb(83.529663%,90.979004%,83.139038%)': 'rgba(127,214,162,.15)', // high-level actor
+    'rgb(85.488892%,90.979004%,98.81897%)': 'rgba(134,182,255,.15)', // low-level policy
+  };
+
+  function darken(svg) {
+    $$('[style]', svg).forEach((el) => {
+      const st = el.getAttribute('style');
+      if (/fill:rgb\(100%,100%,100%\)/.test(st) && /^M -1\.3/.test(el.getAttribute('d') || '')) { // the page background
+        el.style.display = 'none';
+        return;
+      }
+      el.setAttribute('style', st.replace(/(fill|stroke):(rgb\([^)]*\))/g, (m, prop, col) => {
+        if (prop === 'stroke') return `stroke:${STROKES[col] || col}`;
+        if (col === 'rgb(0%,0%,0%)') return `fill:${el.localName === 'g' ? INK : LINE}`; // text, or arrowheads and dashes
+        if (col === 'rgb(100%,100%,100%)') return `fill:${/stroke:none/.test(st) ? MASK : '#171a1f'}`; // label backing, or input and latent cells
+        return `fill:${FILLS[col] || STROKES[col] || col}`;
+      }));
+    });
+    // signals flowing along every connector
+    $$('path', svg).filter((p) => /fill:none/.test(p.getAttribute('style')) && !/stroke:none/.test(p.getAttribute('style'))).forEach((p) => {
+      const flow = p.cloneNode();
+      flow.classList.add('f2-flow');
+      p.after(flow);
+    });
+    // the robot render gives way to a live 3D view (or, without WebGL, a cut-out of the same render)
+    const render = svg.querySelector('use[*|href="#image6"]');
+    if (render) render.style.display = 'none';
+  }
+
+  function wireFigure(svg, frame) {
     const hits = $$('[data-hit]', svg);
+    const dim = svgEl('path', { class: 'f2-dim', 'fill-rule': 'evenodd' });
+    svg.querySelector('.f2-hits').before(dim);
+    const tip = document.createElement('div');
+    tip.className = 'f2-tip';
+    tip.setAttribute('role', 'status');
+    tip.hidden = true;
+    frame.appendChild(tip);
     let hovered = null;
     let focused = null;
     let selected = null;
     let active = null;
+    let walk = null;
+
+    const hole = (b, r = 3) => {
+      const x = b.x - 2; const y = b.y - 2; const w = b.width + 4; const h = b.height + 4;
+      return `M-20,-20H${FIG.w + 20}V${FIG.h + 20}H-20Z M${x + r},${y}H${x + w - r}A${r},${r} 0 0 1 ${x + w},${y + r}V${y + h - r}`
+        + `A${r},${r} 0 0 1 ${x + w - r},${y + h}H${x + r}A${r},${r} 0 0 1 ${x},${y + h - r}V${y + r}A${r},${r} 0 0 1 ${x + r},${y}Z`;
+    };
 
     function showActiveHit() {
       const next = hovered || focused || selected;
@@ -226,14 +289,26 @@
       active?.classList.remove('is-active');
       active = next;
       active?.classList.add('is-active');
+      frame.classList.toggle('is-exploring', !!active);
       if (!active) {
-        figCaption.textContent = FIG_PROMPT;
+        tip.hidden = true;
+        walk?.focus(null);
         return;
       }
-      const [label, explanation] = FIG_LABELS[active.dataset.hit];
+      const key = active.dataset.hit;
+      const b = active.getBBox();
+      dim.setAttribute('d', hole(b));
+      const [label, explanation] = FIG_LABELS[key];
       const title = document.createElement('strong');
-      title.textContent = `${label}. `;
-      figCaption.replaceChildren(title, explanation);
+      title.textContent = label;
+      tip.replaceChildren(title, document.createTextNode(explanation));
+      const cx = Math.min(Math.max(b.x + b.width / 2, 64), FIG.w - 64);
+      const above = b.y > 62;
+      tip.style.left = `${(cx / FIG.w) * 100}%`;
+      tip.style.top = `${((above ? b.y - 3 : b.y + b.height + 3) / FIG.h) * 100}%`;
+      tip.classList.toggle('is-below', !above);
+      tip.hidden = false;
+      walk?.focus(key);
     }
 
     hits.forEach((hit) => {
@@ -280,7 +355,32 @@
         }
       });
     });
-    figCaption.textContent = FIG_PROMPT;
+
+    // the simulation panel: Spot takes its last few recorded steps to the chair once the figure is on screen
+    const sim = document.createElement('div');
+    sim.className = 'f2-sim';
+    Object.assign(sim.style, {
+      left: `${(FIG.sim.x / FIG.w) * 100}%`, top: `${(FIG.sim.y / FIG.h) * 100}%`,
+      width: `${(FIG.sim.w / FIG.w) * 100}%`, height: `${(FIG.sim.h / FIG.h) * 100}%`,
+    });
+    frame.insertBefore(sim, tip);
+    const cutout = () => {
+      const img = document.createElement('img');
+      img.src = './assets/img/fig2-sim.webp';
+      img.alt = '';
+      img.className = 'f2-cutout';
+      sim.appendChild(img);
+    };
+    const goalHit = hits.find((h) => h.dataset.hit === 'goal');
+    let started = false;
+    onVisible(frame, (vis) => {
+      if (!vis || started) return;
+      started = true;
+      import('./fig2-walk.js')
+        .then((m) => m.start(sim, { goalHit, fig: FIG }))
+        .then((api) => { walk = api; if (active) walk.focus(active.dataset.hit); })
+        .catch((err) => { console.warn('Fig. 2 3D view unavailable; showing the render.', err); cutout(); });
+    }, { threshold: 0.15 });
   }
 
   if (figImg && figCaption) {
@@ -297,8 +397,13 @@
         if (!hits.length || hits.some((hit) => !FIG_LABELS[hit.dataset.hit])) return;
         figure.setAttribute('width', figImg.getAttribute('width'));
         figure.setAttribute('height', figImg.getAttribute('height'));
-        figImg.replaceWith(figure);
-        wireFigure(figure);
+        darken(figure);
+        const frame = document.createElement('div');
+        frame.className = 'fig2-frame';
+        frame.appendChild(figure);
+        figImg.replaceWith(frame);
+        figHost.classList.add('is-live');
+        wireFigure(figure, frame);
       })
       .catch(() => { /* The original figure remains available as an image. */ });
   }

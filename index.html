@@ -101,12 +101,18 @@
     <section class="hero wrap" aria-labelledby="title">
       <h1 id="title" class="hero__title"><span>A <em>Reach-to-Push</em> Curriculum for Learning</span> <span>Non-Prehensile Loco-Manipulation Across Object Families</span></h1>
       <ul class="authors" aria-label="Authors">
-        <li>Ebasa Temesgen</li>
+        <li><a href="https://ebasatemesgen.github.io/">Ebasa Temesgen</a></li>
         <li>Minghao Zou</li>
-        <li>Maria Gini</li>
-        <li>Karthik Desingh</li>
+        <li><a href="https://cse.umn.edu/cs/maria-gini">Maria Gini</a></li>
+        <li><a href="https://karthikdesingh.com/">Karthik Desingh</a></li>
       </ul>
       <p class="affil">Department of Computer Science &amp; Engineering, University of Minnesota</p>
+      <div class="hero__links">
+        <a class="btn btn--ink" href="./paper.pdf" target="_blank" rel="noopener">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 2.75h6l3.75 3.75v10a.75.75 0 0 1-.75.75h-9a.75.75 0 0 1-.75-.75V3.5a.75.75 0 0 1 .75-.75Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M11.25 2.75V6.5h4M7.5 10.5h5M7.5 13.5h5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Paper
+        </a>
+      </div>
 
       <figure class="hero__media">
         <div class="hero__frame">
@@ -142,7 +148,7 @@
             </div>
           </div>
           <p class="fig2-hint">Scroll sideways to see the full figure.</p>
-          <figcaption class="fig2-caption" data-fig2-caption aria-live="polite">Fig. 2. Hierarchical policy architecture.</figcaption>
+          <figcaption class="fig2-caption" data-fig2-caption>Fig. 2. Hierarchical policy architecture. Hover over or tap any part to see what it does; the robot is replayed from a recorded episode.</figcaption>
         </figure>
       </div>
     </section>
@@ -152,7 +158,7 @@
       <div class="wrap">
         <div class="head">
           <h2 id="contact-title">Where the robot touches the chair</h2>
-          <p class="head__note">One episode on the training chair, replayed at six checkpoints of the chair policy. Each contact is painted on the chair as the video plays. Drag the chair to turn it.</p>
+          <p class="head__note">One episode on the training chair, replayed at six checkpoints of the chair policy. Each contact is painted on the chair as the replay plays. Drag either view to turn it.</p>
         </div>
 
         <div class="touch" data-touch>
@@ -170,6 +176,7 @@
           <div class="touch__video">
             <video muted playsinline preload="none" poster="./assets/img/touch-200.webp" data-touch-video aria-label="Rendered rollout of the selected checkpoint: Spot and the chair, goal pose in green."></video>
             <span class="chip" data-touch-speed aria-hidden="true">8× speed</span>
+            <span class="drag-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Drag to orbit</span>
             <button class="touch__pp" type="button" data-touch-pp aria-label="Pause">
               <svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-pause" d="M6.5 5h2.5v10H6.5zM11 5h2.5v10H11z" fill="currentColor"/><path class="i-play" d="M7 5.2v9.6l7.6-4.8z" fill="currentColor"/></svg>
             </button>
@@ -199,7 +206,7 @@
             <div class="share" data-share></div>
           </figure>
         </div>
-        <p class="footnote">Recorded in Isaac Lab: 64 matched episodes (same seed) per checkpoint, on the training chair. Contact points are where the physics engine reports robot–chair contact, drawn in the chair's own frame. The video is time-lapsed where nothing touches; the trace is in simulation time.</p>
+        <p class="footnote">Recorded in Isaac Lab: 64 matched episodes (same seed) per checkpoint, on the training chair. Contact points are where the physics engine reports robot–chair contact, drawn in the chair's own frame. The replay is time-lapsed where nothing touches; the trace is in simulation time.</p>
       </div>
     </section>
 
@@ -280,8 +287,8 @@
         <div class="chart-card card">
           <div class="chart-top">
             <div class="seg seg--metric" role="radiogroup" aria-label="Metric" data-metric-group>
-              <button type="button" role="radio" aria-checked="true" data-metric="c2">Success · 10 cm, 10°</button>
-              <button type="button" role="radio" aria-checked="false" data-metric="c1">Success · 15 cm, 15°</button>
+              <button type="button" role="radio" aria-checked="true" data-metric="c1">Success · 15 cm, 15°</button>
+              <button type="button" role="radio" aria-checked="false" data-metric="c2">Success · 10 cm, 10°</button>
               <button type="button" role="radio" aria-checked="false" data-metric="pos">Median position error</button>
             </div>
             <ul class="legend" aria-label="Legend">
@@ -313,27 +320,6 @@
           </details>
         </div>
       </div>
-
-      <div class="settle card">
-        <div>
-          <h3>Settling stage</h3>
-          <p>The trained policy kept pushing after the object arrived. A settling stage teaches it to leave the object at the goal. The cost: more toppling under geometry shift (13.6% → 17.0% on cuboids).</p>
-        </div>
-        <ul class="dumbbells" aria-label="Before and after the settling stage">
-          <li>
-            <div class="db__label"><span>All 6,000 test episodes, within 10 cm · 10°</span><b>60.6% → 70.0%</b></div>
-            <div class="db__track" style="--a:60.6%;--b:70%"><span class="db__seg"></span><span class="db__dot db__dot--a"></span><span class="db__dot db__dot--b"></span></div>
-          </li>
-          <li>
-            <div class="db__label"><span>Seven unseen chairs, within 15 cm · 15°</span><b>36.4% → 58.2%</b></div>
-            <div class="db__track" style="--a:36.4%;--b:58.2%"><span class="db__seg"></span><span class="db__dot db__dot--a"></span><span class="db__dot db__dot--b"></span></div>
-          </li>
-          <li>
-            <div class="db__label"><span>Wire computer cart, within 15 cm · 15°</span><b>20.5% → 68.5%</b></div>
-            <div class="db__track" style="--a:20.5%;--b:68.5%"><span class="db__seg"></span><span class="db__dot db__dot--a"></span><span class="db__dot db__dot--b"></span></div>
-          </li>
-        </ul>
-      </div>
     </section>
 
     <!-- ============ UNSEEN OBJECTS ============ -->
@@ -341,16 +327,34 @@
       <div class="wrap">
         <div class="head">
           <h2 id="objects-title">Object generalization</h2>
-          <p class="head__note">The policy trained on the Sappington chair was tested on seven unseen chairs and five other objects using simulator-provided object properties.</p>
+          <p class="head__note">The policy trained on the Sappington chair was tested on seven unseen chairs and five other objects using simulator-provided object properties. Watch it push each one, from three different starts.</p>
         </div>
         <div class="shelf" data-shelf>
-          <div class="shelf__stage" data-shelf-view tabindex="0" role="group" aria-label="3D object viewer" aria-describedby="shelf-help">
-            <div class="shelf__loading" data-shelf-loading role="status">
-              <span class="spinner" aria-hidden="true"></span>
-              <span data-shelf-status>Loading 3D viewer…</span>
+          <div class="shelf__main">
+            <div class="shelf__stage" data-shelf-view tabindex="0" role="group" aria-label="3D replay of the robot pushing the selected object. Drag to orbit. Space plays or pauses, left and right arrows scrub, Shift and arrow keys orbit." aria-describedby="shelf-detail">
+              <div class="shelf__loading" role="status">
+                <span class="spinner" aria-hidden="true"></span>
+                <span data-shelf-status>Loading the 3D replays…</span>
+              </div>
+              <span class="shelf__chip" data-shelf-chip aria-hidden="true"></span>
+              <span class="drag-hint" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+                Drag to orbit
+              </span>
+              <div class="shelf__label"><b data-shelf-name>Sappington chair</b><span data-shelf-meta></span></div>
             </div>
-            <div class="shelf__label"><b data-shelf-name>Sappington chair</b><span data-shelf-meta></span></div>
-            <p class="shelf__help" id="shelf-help">Drag or use the arrow keys to rotate.</p>
+            <div class="transport shelf__transport">
+              <button class="transport__play" type="button" data-shelf-play aria-label="Pause">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-pause" d="M6.5 5h2.5v10H6.5zM11 5h2.5v10H11z" fill="currentColor"/><path class="i-play" d="M7 5.2v9.6l7.6-4.8z" fill="currentColor"/></svg>
+              </button>
+              <div class="scrub"><input type="range" min="0" max="10" step="0.01" value="0" data-scrub data-shelf-scrub aria-label="Timeline"></div>
+              <span class="transport__time"><span data-shelf-time>0.0</span> / <span data-shelf-dur>0.0</span> s</span>
+              <button class="transport__restart" type="button" data-shelf-restart aria-label="Restart">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10a5.5 5.5 0 1 0 1.7-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M4 3.5v3.2h3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <div class="shelf__starts"><span class="shelf__starts-k">Goal turn</span><div class="seg seg--sm" role="radiogroup" aria-label="Recorded start" data-shelf-starts></div></div>
+            </div>
+            <p class="shelf__detail" id="shelf-detail" data-shelf-detail aria-live="polite"></p>
           </div>
           <div class="shelf__side">
             <div class="shelf__list" data-shelf-list role="radiogroup" aria-label="Object"></div>
@@ -361,6 +365,7 @@
             </div>
           </div>
         </div>
+        <p class="footnote">Replays are recorded robot and object poses from Isaac Lab with the settled chair policy: three successful episodes per object out of 64 recorded, picked to span the turn the goal asks for. The bars count every episode, successful or not. The chair array was evaluated but its poses were not recorded, so it is shown on its own.</p>
       </div>
     </section>
 
@@ -369,7 +374,7 @@
       <div class="wrap">
       <div class="head">
         <h2 id="failures-title">Failure analysis</h2>
-        <p class="head__note">Every failed episode of Table III is labelled by how it ends; four modes cover 93% of failures. The clip is one episode, the curve is all 6,000.</p>
+        <p class="head__note">Every failed episode of Table III is labelled by how it ends; four modes cover 93% of failures. The replay is one episode (drag to orbit), the curve is all 6,000.</p>
       </div>
 
       <div class="fx" data-fx>
@@ -384,6 +389,7 @@
           <div class="fx__video">
             <video muted playsinline loop preload="none" poster="./assets/img/fail-topples.webp" data-fx-video aria-label="Rendered rollout of the selected failure."></video>
             <span class="chip" data-fx-speed aria-hidden="true">1× speed</span>
+            <span class="drag-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Drag to orbit</span>
             <button class="touch__pp" type="button" data-fx-pp aria-label="Pause">
               <svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-pause" d="M6.5 5h2.5v10H6.5zM11 5h2.5v10H11z" fill="currentColor"/><path class="i-play" d="M7 5.2v9.6l7.6-4.8z" fill="currentColor"/></svg>
             </button>
@@ -408,12 +414,12 @@
           </div>
           <p class="fx__why" data-fx-why aria-live="polite"></p>
           <div class="fx__inout">
-            <p class="fx__inout-k"><span class="caption-k">Inside vs outside the training range</span>tap a row</p>
+            <p class="fx__inout-k"><span class="caption-k">Inside vs outside the training range</span>select a mode</p>
             <div data-fx-inout></div>
           </div>
         </div>
       </div>
-      <p class="footnote">Settled parametric policy, all 6,000 episodes of Table III (12 conditions × 500), labelled at C2. Curves are Fig. 6 of the paper and the rows are Fig. 7; intervals are 95% Wilson. Stopping short is counted on cuboids only, since cylinders are scored on position.</p>
+      <p class="footnote">Settled parametric policy, all 6,000 episodes of Table III (12 conditions × 500), labelled at C2. Curves are Fig. 6 of the paper and the columns are Fig. 7; intervals are 95% Wilson. The replays are recorded robot and object poses. Stopping short is counted on cuboids only, since cylinders are scored on position.</p>
       </div>
     </section>
 
