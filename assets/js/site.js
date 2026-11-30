@@ -35,14 +35,6 @@
   }
   window.__radioKeys = radioKeys;
 
-  /* ---------- header ---------- */
-  const header = $('header.bar');
-  if (header) {
-    const onScroll = () => header.classList.toggle('is-scrolled', window.scrollY > 8);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-  }
-
   /* ---------- reveal on scroll ---------- */
   const revealTargets = $$('.head, .abstract, .fig2-card, .touch, .replay, .results, .shelf, .fx, .cite, .related');
   if (!reduce && 'IntersectionObserver' in window) {
